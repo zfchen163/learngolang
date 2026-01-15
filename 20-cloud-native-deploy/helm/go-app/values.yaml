@@ -1,0 +1,230 @@
+# Default values for go-app
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# 副本数
+replicaCount: 3
+
+# 镜像配置
+image:
+  repository: go-app
+  pullPolicy: IfNotPresent
+  tag: "1.0.0"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# 服务账户
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+# Pod 注解
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "8080"
+  prometheus.io/path: "/metrics"
+
+# Pod 安全上下文
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+# 容器安全上下文
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+    - ALL
+
+# Service 配置
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+# Ingress 配置
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: go-app.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: go-app-tls
+      hosts:
+        - go-app.example.com
+
+# 资源限制
+resources:
+  limits:
+    cpu: 500m
+    memory: 128Mi
+  requests:
+    cpu: 100m
+    memory: 64Mi
+
+# 自动扩缩容
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+# 健康检查
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: 8080
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: 8080
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# 环境变量
+env:
+  - name: ENV
+    value: "production"
+  - name: VERSION
+    value: "1.0.0"
+  - name: PORT
+    value: "8080"
+
+# ConfigMap
+configMap:
+  enabled: true
+  data:
+    APP_NAME: "go-app"
+    LOG_LEVEL: "info"
+    LOG_FORMAT: "json"
+
+# Secret
+secret:
+  enabled: true
+  data: {}
+    # DB_PASSWORD: "base64-encoded-password"
+
+# 节点选择器
+nodeSelector: {}
+
+# 容忍度
+tolerations: []
+
+# 亲和性
+affinity: {}
+
+# 持久化存储（如果需要）
+persistence:
+  enabled: false
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: 1Gi
+
+# 监控
+monitoring:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+
+# ============================================
+# 多环境配置示例：
+# ============================================
+#
+# values-dev.yaml（开发环境）：
+# replicaCount: 1
+# image:
+#   tag: "dev"
+# resources:
+#   limits:
+#     cpu: 200m
+#     memory: 64Mi
+# autoscaling:
+#   enabled: false
+# ingress:
+#   hosts:
+#     - host: go-app-dev.example.com
+#
+# values-staging.yaml（预发布环境）：
+# replicaCount: 2
+# image:
+#   tag: "staging"
+# resources:
+#   limits:
+#     cpu: 300m
+#     memory: 96Mi
+# ingress:
+#   hosts:
+#     - host: go-app-staging.example.com
+#
+# values-prod.yaml（生产环境）：
+# replicaCount: 5
+# image:
+#   tag: "1.0.0"
+# resources:
+#   limits:
+#     cpu: 500m
+#     memory: 128Mi
+# autoscaling:
+#   enabled: true
+#   minReplicas: 5
+#   maxReplicas: 20
+# ingress:
+#   hosts:
+#     - host: go-app.example.com
+#
+# ============================================
+# 部署命令：
+# ============================================
+#
+# # 开发环境
+# helm install go-app helm/go-app \
+#   -f helm/go-app/values-dev.yaml \
+#   -n dev --create-namespace
+#
+# # 预发布环境
+# helm install go-app helm/go-app \
+#   -f helm/go-app/values-staging.yaml \
+#   -n staging --create-namespace
+#
+# # 生产环境
+# helm install go-app helm/go-app \
+#   -f helm/go-app/values-prod.yaml \
+#   -n production --create-namespace
+#
+# # 覆盖单个值
+# helm install go-app helm/go-app \
+#   --set image.tag=2.0.0 \
+#   --set replicaCount=5
+#
+# ============================================
+# Java 对比：
+# ============================================
+# ┌─────────────────┬──────────────────┬─────────────────┐
+# │     功能        │      Java        │       Go        │
+# ├─────────────────┼──────────────────┼─────────────────┤
+# │ 包管理          │ Maven/Gradle     │ Helm            │
+# │ 配置管理        │ profiles         │ values.yaml     │
+# │ 模板化          │ 无               │ Go template     │
+# │ 版本管理        │ pom.xml          │ Chart.yaml      │
+# │ 依赖管理        │ dependencies     │ dependencies    │
+# └─────────────────┴──────────────────┴─────────────────┘

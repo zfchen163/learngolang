@@ -1,0 +1,165 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: go-app
+  labels:
+    app: go-app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: go-app
+  
+  # 最小和最大副本数
+  minReplicas: 3
+  maxReplicas: 10
+  
+  # 扩缩容指标
+  metrics:
+  # CPU 使用率
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70  # CPU 使用率超过 70% 时扩容
+  
+  # 内存使用率
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80  # 内存使用率超过 80% 时扩容
+  
+  # 自定义指标（QPS）
+  # - type: Pods
+  #   pods:
+  #     metric:
+  #       name: http_requests_per_second
+  #     target:
+  #       type: AverageValue
+  #       averageValue: "1000"  # 平均 QPS 超过 1000 时扩容
+  
+  # 扩缩容行为
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300  # 缩容稳定窗口 5 分钟
+      policies:
+      - type: Percent
+        value: 50  # 每次最多缩容 50%
+        periodSeconds: 60
+      - type: Pods
+        value: 2   # 每次最多缩容 2 个 Pod
+        periodSeconds: 60
+      selectPolicy: Min  # 选择最保守的策略
+    
+    scaleUp:
+      stabilizationWindowSeconds: 0  # 扩容立即生效
+      policies:
+      - type: Percent
+        value: 100  # 每次最多扩容 100%（翻倍）
+        periodSeconds: 60
+      - type: Pods
+        value: 4    # 每次最多扩容 4 个 Pod
+        periodSeconds: 60
+      selectPolicy: Max  # 选择最激进的策略
+
+---
+# HPA 工作原理：
+#
+# 1. Metrics Server 收集 Pod 指标
+# 2. HPA 控制器定期（默认 15 秒）检查指标
+# 3. 计算所需副本数：
+#    desiredReplicas = ceil[currentReplicas * (currentMetricValue / targetMetricValue)]
+# 4. 更新 Deployment 的副本数
+#
+# Java 对比：
+# ┌─────────────────┬──────────────────┬─────────────────┐
+# │     功能        │      Java        │       Go        │
+# ├─────────────────┼──────────────────┼─────────────────┤
+# │ 自动扩缩容      │ 手动/脚本        │ HPA 自动        │
+# │ 扩容速度        │ 慢（启动慢）     │ 快（启动快）    │
+# │ 资源利用率      │ 低               │ 高              │
+# │ 成本            │ 高               │ 低              │
+# └─────────────────┴──────────────────┴─────────────────┘
+#
+# Go 优势：
+# 1. 启动快：扩容后快速响应流量
+# 2. 资源占用低：可以运行更多副本
+# 3. 成本低：相同资源支持更大规模
+#
+# 前置条件：
+# 1. 安装 Metrics Server：
+#    kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+#
+# 2. 确保 Deployment 设置了资源请求：
+#    resources:
+#      requests:
+#        cpu: 100m
+#        memory: 64Mi
+#
+# 部署命令：
+# kubectl apply -f kubernetes/hpa.yaml
+#
+# 查看 HPA：
+# kubectl get hpa
+# kubectl describe hpa go-app
+#
+# 查看 HPA 状态：
+# kubectl get hpa go-app --watch
+#
+# 查看 Pod 资源使用：
+# kubectl top pods
+# kubectl top nodes
+#
+# 测试自动扩容：
+# # 生成负载
+# kubectl run -it --rm load-generator --image=busybox --restart=Never -- /bin/sh -c "while true; do wget -q -O- http://go-app; done"
+#
+# # 观察扩容
+# kubectl get hpa go-app --watch
+# kubectl get pods -w
+#
+# 手动扩缩容（覆盖 HPA）：
+# kubectl scale deployment go-app --replicas=5
+#
+# 删除 HPA：
+# kubectl delete hpa go-app
+#
+# 自定义指标（使用 Prometheus Adapter）：
+# 1. 安装 Prometheus Adapter
+# 2. 配置自定义指标
+# 3. 在 HPA 中引用自定义指标
+#
+# 示例：基于 QPS 扩容
+# metrics:
+# - type: Pods
+#   pods:
+#     metric:
+#       name: http_requests_per_second
+#     target:
+#       type: AverageValue
+#       averageValue: "1000"
+#
+# 扩缩容策略说明：
+# - stabilizationWindowSeconds: 稳定窗口，防止抖动
+# - policies: 扩缩容策略列表
+# - selectPolicy: 策略选择（Min/Max/Disabled）
+#
+# 最佳实践：
+# 1. 设置合理的 min/max Replicas
+# 2. 使用多个指标（CPU + 内存 + 自定义）
+# 3. 配置扩缩容行为（防止抖动）
+# 4. 监控 HPA 事件和指标
+# 5. 定期压测验证扩容效果
+#
+# 常见问题：
+# Q: HPA 不工作？
+# A: 检查 Metrics Server 是否运行，资源请求是否设置
+#
+# Q: 扩容太慢？
+# A: 调整 scaleUp 策略，减少 stabilizationWindowSeconds
+#
+# Q: 频繁扩缩容？
+# A: 增加 stabilizationWindowSeconds，调整阈值

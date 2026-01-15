@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>分歧终端机</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; }
+        h1 { margin-bottom: 20px; }
+        .section { margin-bottom: 30px; padding: 20px; background: #f9f9f9; border-radius: 6px; }
+        input, textarea, button { padding: 10px; margin: 5px; border: 1px solid #ddd; border-radius: 4px; width: 100%; }
+        button { background: #007bff; color: white; cursor: pointer; width: auto; }
+        button:hover { background: #0056b3; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>分歧终端机</h1>
+        
+        <div class="section">
+            <h2>创建分歧</h2>
+            <input type="text" id="title" placeholder="分歧标题">
+            <textarea id="description" placeholder="分歧描述"></textarea>
+            <input type="text" id="partyA" placeholder="甲方">
+            <input type="text" id="partyB" placeholder="乙方">
+            <button onclick="createDispute()">创建分歧</button>
+        </div>
+
+        <div class="section">
+            <h2>分歧列表</h2>
+            <button onclick="loadDisputes()">刷新</button>
+            <table id="disputesTable">
+                <thead><tr><th>ID</th><th>标题</th><th>甲方</th><th>乙方</th><th>状态</th><th>操作</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function createDispute() {
+            const formData = new FormData();
+            formData.append('title', document.getElementById('title').value);
+            formData.append('description', document.getElementById('description').value);
+            formData.append('party_a', document.getElementById('partyA').value);
+            formData.append('party_b', document.getElementById('partyB').value);
+
+            const response = await fetch('/api/disputes', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                alert('分歧创建成功');
+                loadDisputes();
+            }
+        }
+
+        async function loadDisputes() {
+            const response = await fetch('/api/disputes');
+            const data = await response.json();
+            
+            const tbody = document.querySelector('#disputesTable tbody');
+            tbody.innerHTML = '';
+            
+            data.data.forEach(dispute => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${dispute.id}</td>
+                    <td>${dispute.title}</td>
+                    <td>${dispute.party_a}</td>
+                    <td>${dispute.party_b}</td>
+                    <td>${dispute.status}</td>
+                    <td><button onclick="viewDispute(${dispute.id})">查看</button></td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function viewDispute(id) {
+            window.location.href = `/dispute/${id}`;
+        }
+
+        window.onload = loadDisputes;
+    </script>
+</body>
+</html>

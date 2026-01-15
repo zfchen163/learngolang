@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket 即时通讯系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* 侧边栏 */
+        .sidebar {
+            width: 300px;
+            background: white;
+            border-right: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.2em;
+            margin-bottom: 10px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4caf50;
+        }
+
+        .chat-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .chat-item {
+            padding: 15px 20px;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .chat-item:hover {
+            background: #f5f5f5;
+        }
+
+        .chat-item.active {
+            background: #e3f2fd;
+        }
+
+        .chat-item-name {
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+
+        .chat-item-preview {
+            font-size: 0.9em;
+            color: #666;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* 聊天区域 */
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: white;
+        }
+
+        .chat-header {
+            padding: 20px;
+            border-bottom: 1px solid #e0e0e0;
+            background: white;
+        }
+
+        .chat-header h3 {
+            font-size: 1.1em;
+        }
+
+        .messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #fafafa;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .message.own {
+            flex-direction: row-reverse;
+        }
+
+        .message-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .message-content {
+            max-width: 60%;
+        }
+
+        .message-bubble {
+            padding: 10px 15px;
+            border-radius: 12px;
+            background: white;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            word-wrap: break-word;
+        }
+
+        .message.own .message-bubble {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .message-time {
+            font-size: 0.75em;
+            color: #999;
+            margin-top: 5px;
+        }
+
+        /* 输入区域 */
+        .input-area {
+            padding: 20px;
+            border-top: 1px solid #e0e0e0;
+            background: white;
+        }
+
+        .input-box {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .input-box input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 24px;
+            font-size: 1em;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .input-box input:focus {
+            border-color: #667eea;
+        }
+
+        .send-btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 24px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: transform 0.2s;
+        }
+
+        .send-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 连接状态 */
+        .connection-status {
+            padding: 10px 20px;
+            text-align: center;
+            font-size: 0.9em;
+        }
+
+        .connection-status.connected {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .connection-status.disconnected {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        /* 统计信息 */
+        .stats {
+            padding: 15px 20px;
+            background: #f5f5f5;
+            border-top: 1px solid #e0e0e0;
+            font-size: 0.85em;
+            color: #666;
+        }
+
+        .stats-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+
+        /* 登录框 */
+        .login-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .login-box {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            width: 400px;
+        }
+
+        .login-box h2 {
+            margin-bottom: 30px;
+            text-align: center;
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        .login-btn:hover {
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <!-- 登录框 -->
+    <div class="login-modal" id="loginModal">
+        <div class="login-box">
+            <h2>🚀 WebSocket IM</h2>
+            <div class="form-group">
+                <label>用户 ID</label>
+                <input type="number" id="userId" placeholder="输入用户 ID (1-1000)" value="1">
+            </div>
+            <div class="form-group">
+                <label>设备 ID</label>
+                <input type="text" id="deviceId" placeholder="输入设备 ID" value="web-001">
+            </div>
+            <button class="login-btn" onclick="connect()">连接</button>
+        </div>
+    </div>
+
+    <!-- 主界面 -->
+    <div class="container" id="mainApp" style="display: none;">
+        <!-- 侧边栏 -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>💬 即时通讯</h2>
+                <div class="user-info">
+                    <div class="status-dot"></div>
+                    <span id="currentUser">用户 1</span>
+                </div>
+            </div>
+
+            <div class="connection-status" id="connectionStatus">
+                连接中...
+            </div>
+
+            <div class="chat-list" id="chatList">
+                <div class="chat-item active" data-user-id="2">
+                    <div class="chat-item-name">用户 2</div>
+                    <div class="chat-item-preview">点击开始聊天...</div>
+                </div>
+                <div class="chat-item" data-user-id="3">
+                    <div class="chat-item-name">用户 3</div>
+                    <div class="chat-item-preview">点击开始聊天...</div>
+                </div>
+                <div class="chat-item" data-user-id="4">
+                    <div class="chat-item-name">用户 4</div>
+                    <div class="chat-item-preview">点击开始聊天...</div>
+                </div>
+            </div>
+
+            <div class="stats" id="stats">
+                <div class="stats-item">
+                    <span>在线连接:</span>
+                    <span id="totalConnections">0</span>
+                </div>
+                <div class="stats-item">
+                    <span>在线用户:</span>
+                    <span id="onlineUsers">0</span>
+                </div>
+                <div class="stats-item">
+                    <span>消息数:</span>
+                    <span id="messagesSent">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 聊天区域 -->
+        <div class="chat-area">
+            <div class="chat-header">
+                <h3 id="chatTitle">用户 2</h3>
+            </div>
+
+            <div class="messages" id="messages"></div>
+
+            <div class="input-area">
+                <div class="input-box">
+                    <input type="text" id="messageInput" placeholder="输入消息..." onkeypress="handleKeyPress(event)">
+                    <button class="send-btn" id="sendBtn" onclick="sendMessage()">发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let currentUserId = 1;
+        let currentDeviceId = 'web-001';
+        let currentChatUserId = 2;
+
+        // 连接 WebSocket
+        function connect() {
+            currentUserId = document.getElementById('userId').value;
+            currentDeviceId = document.getElementById('deviceId').value;
+
+            if (!currentUserId || !currentDeviceId) {
+                alert('请输入用户 ID 和设备 ID');
+                return;
+            }
+
+            const wsUrl = `ws://${window.location.host}/ws?user_id=${currentUserId}&device_id=${currentDeviceId}`;
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = function() {
+                console.log('WebSocket connected');
+                document.getElementById('loginModal').style.display = 'none';
+                document.getElementById('mainApp').style.display = 'flex';
+                document.getElementById('currentUser').textContent = `用户 ${currentUserId}`;
+                updateConnectionStatus(true);
+                
+                // 定时获取统计信息
+                setInterval(updateStats, 3000);
+                updateStats();
+            };
+
+            ws.onmessage = function(event) {
+                const message = JSON.parse(event.data);
+                console.log('Received:', message);
+                displayMessage(message);
+            };
+
+            ws.onerror = function(error) {
+                console.error('WebSocket error:', error);
+                updateConnectionStatus(false);
+            };
+
+            ws.onclose = function() {
+                console.log('WebSocket closed');
+                updateConnectionStatus(false);
+                setTimeout(() => {
+                    alert('连接已断开');
+                    location.reload();
+                }, 1000);
+            };
+        }
+
+        // 发送消息
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const content = input.value.trim();
+
+            if (!content) return;
+
+            const message = {
+                type: 1,
+                from: parseInt(currentUserId),
+                to: currentChatUserId,
+                content: content,
+                timestamp: Math.floor(Date.now() / 1000),
+                client_msg_id: `${currentUserId}-${Date.now()}`
+            };
+
+            ws.send(JSON.stringify(message));
+            
+            // 显示自己的消息
+            displayMessage({
+                ...message,
+                from: parseInt(currentUserId)
+            });
+
+            input.value = '';
+        }
+
+        // 显示消息
+        function displayMessage(message) {
+            const messagesDiv = document.getElementById('messages');
+            const isOwn = message.from == currentUserId;
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isOwn ? 'own' : ''}`;
+
+            const time = new Date(message.timestamp * 1000).toLocaleTimeString('zh-CN', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+
+            messageDiv.innerHTML = `
+                <div class="message-avatar">${message.from}</div>
+                <div class="message-content">
+                    <div class="message-bubble">${escapeHtml(message.content)}</div>
+                    <div class="message-time">${time}</div>
+                </div>
+            `;
+
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        // 切换聊天对象
+        document.getElementById('chatList').addEventListener('click', function(e) {
+            const chatItem = e.target.closest('.chat-item');
+            if (!chatItem) return;
+
+            // 更新选中状态
+            document.querySelectorAll('.chat-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            chatItem.classList.add('active');
+
+            // 切换聊天对象
+            currentChatUserId = parseInt(chatItem.dataset.userId);
+            document.getElementById('chatTitle').textContent = `用户 ${currentChatUserId}`;
+            document.getElementById('messages').innerHTML = '';
+        });
+
+        // 键盘事件
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        // 更新连接状态
+        function updateConnectionStatus(connected) {
+            const statusDiv = document.getElementById('connectionStatus');
+            if (connected) {
+                statusDiv.className = 'connection-status connected';
+                statusDiv.textContent = '✓ 已连接';
+            } else {
+                statusDiv.className = 'connection-status disconnected';
+                statusDiv.textContent = '✗ 已断开';
+            }
+        }
+
+        // 更新统计信息
+        async function updateStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                document.getElementById('totalConnections').textContent = stats.total_connections || 0;
+                document.getElementById('onlineUsers').textContent = stats.online_users || 0;
+                document.getElementById('messagesSent').textContent = stats.messages_sent || 0;
+            } catch (error) {
+                console.error('Update stats failed:', error);
+            }
+        }
+
+        // HTML 转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 页面关闭时断开连接
+        window.addEventListener('beforeunload', function() {
+            if (ws) {
+                ws.close();
+            }
+        });
+    </script>
+</body>
+</html>

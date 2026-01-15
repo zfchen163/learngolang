@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>产品管理系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .form-section {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 6px;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 500;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+        }
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        .btn-success:hover {
+            background: #218838;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+        }
+        tr:hover {
+            background: #f8f9fa;
+        }
+        .actions {
+            display: flex;
+            gap: 5px;
+        }
+        .message {
+            padding: 10px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+            display: none;
+        }
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>产品管理系统</h1>
+        
+        <div id="message" class="message"></div>
+
+        <div class="form-section">
+            <h2>添加/编辑产品</h2>
+            <form id="productForm">
+                <input type="hidden" id="productId">
+                <div class="form-group">
+                    <label>产品名称 *</label>
+                    <input type="text" id="name" required>
+                </div>
+                <div class="form-group">
+                    <label>产品描述</label>
+                    <textarea id="description"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>价格 *</label>
+                    <input type="number" id="price" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>库存 *</label>
+                    <input type="number" id="stock" required>
+                </div>
+                <button type="submit" class="btn btn-primary">保存</button>
+                <button type="button" class="btn btn-danger" onclick="resetForm()">重置</button>
+            </form>
+        </div>
+
+        <div>
+            <h2>产品列表</h2>
+            <button class="btn btn-success" onclick="loadProducts()">刷新列表</button>
+            <table id="productTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>名称</th>
+                        <th>描述</th>
+                        <th>价格</th>
+                        <th>库存</th>
+                        <th>创建时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="productTableBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // 加载产品列表
+        async function loadProducts() {
+            try {
+                const response = await fetch('/api/products?page=1&page_size=100');
+                const data = await response.json();
+                
+                const tbody = document.getElementById('productTableBody');
+                tbody.innerHTML = '';
+                
+                if (data.success && data.data) {
+                    data.data.forEach(product => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${product.id}</td>
+                            <td>${product.name}</td>
+                            <td>${product.description || ''}</td>
+                            <td>¥${product.price.toFixed(2)}</td>
+                            <td>${product.stock}</td>
+                            <td>${product.created_at}</td>
+                            <td>
+                                <div class="actions">
+                                    <button class="btn btn-primary" onclick="editProduct(${product.id})">编辑</button>
+                                    <button class="btn btn-danger" onclick="deleteProduct(${product.id})">删除</button>
+                                </div>
+                            </td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                }
+            } catch (error) {
+                showMessage('加载产品列表失败: ' + error.message, 'error');
+            }
+        }
+
+        // 提交表单
+        document.getElementById('productForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const id = document.getElementById('productId').value;
+            const formData = new FormData();
+            formData.append('name', document.getElementById('name').value);
+            formData.append('description', document.getElementById('description').value);
+            formData.append('price', document.getElementById('price').value);
+            formData.append('stock', document.getElementById('stock').value);
+
+            try {
+                let response;
+                if (id) {
+                    // 更新
+                    response = await fetch(`/api/products/${id}`, {
+                        method: 'PUT',
+                        body: formData
+                    });
+                } else {
+                    // 创建
+                    response = await fetch('/api/products', {
+                        method: 'POST',
+                        body: formData
+                    });
+                }
+
+                const data = await response.json();
+                if (data.success) {
+                    showMessage(id ? '产品更新成功' : '产品创建成功', 'success');
+                    resetForm();
+                    loadProducts();
+                } else {
+                    showMessage('操作失败', 'error');
+                }
+            } catch (error) {
+                showMessage('操作失败: ' + error.message, 'error');
+            }
+        });
+
+        // 编辑产品
+        async function editProduct(id) {
+            try {
+                const response = await fetch(`/api/products/${id}`);
+                const data = await response.json();
+                
+                if (data.success && data.data) {
+                    document.getElementById('productId').value = data.data.id;
+                    document.getElementById('name').value = data.data.name;
+                    document.getElementById('description').value = data.data.description || '';
+                    document.getElementById('price').value = data.data.price;
+                    document.getElementById('stock').value = data.data.stock;
+                    
+                    // 滚动到表单
+                    document.querySelector('.form-section').scrollIntoView({ behavior: 'smooth' });
+                }
+            } catch (error) {
+                showMessage('加载产品信息失败: ' + error.message, 'error');
+            }
+        }
+
+        // 删除产品
+        async function deleteProduct(id) {
+            if (!confirm('确定要删除这个产品吗？')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/products/${id}`, {
+                    method: 'DELETE'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    showMessage('产品删除成功', 'success');
+                    loadProducts();
+                } else {
+                    showMessage('删除失败', 'error');
+                }
+            } catch (error) {
+                showMessage('删除失败: ' + error.message, 'error');
+            }
+        }
+
+        // 重置表单
+        function resetForm() {
+            document.getElementById('productForm').reset();
+            document.getElementById('productId').value = '';
+        }
+
+        // 显示消息
+        function showMessage(message, type) {
+            const msgDiv = document.getElementById('message');
+            msgDiv.textContent = message;
+            msgDiv.className = `message ${type}`;
+            msgDiv.style.display = 'block';
+            
+            setTimeout(() => {
+                msgDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        // 页面加载时获取产品列表
+        window.onload = function() {
+            loadProducts();
+        };
+    </script>
+</body>
+</html>

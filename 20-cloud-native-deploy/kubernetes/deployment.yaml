@@ -1,0 +1,196 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: go-app
+  labels:
+    app: go-app
+    version: v1
+spec:
+  # 副本数量
+  replicas: 3
+  
+  # 滚动更新策略
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1        # 最多超出期望副本数 1 个
+      maxUnavailable: 0  # 最多不可用副本数 0 个（保证服务不中断）
+  
+  # 选择器
+  selector:
+    matchLabels:
+      app: go-app
+  
+  # Pod 模板
+  template:
+    metadata:
+      labels:
+        app: go-app
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    
+    spec:
+      # 容器配置
+      containers:
+      - name: go-app
+        image: go-app:1.0.0
+        imagePullPolicy: IfNotPresent
+        
+        # 端口
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        
+        # 环境变量
+        env:
+        - name: ENV
+          value: "production"
+        - name: VERSION
+          value: "1.0.0"
+        - name: PORT
+          value: "8080"
+        
+        # 从 ConfigMap 读取配置
+        envFrom:
+        - configMapRef:
+            name: go-app-config
+        
+        # 从 Secret 读取敏感信息
+        # - secretRef:
+        #     name: go-app-secret
+        
+        # 资源限制
+        resources:
+          requests:
+            cpu: 100m      # 0.1 核
+            memory: 64Mi   # 64 MB
+          limits:
+            cpu: 500m      # 0.5 核
+            memory: 128Mi  # 128 MB
+        
+        # 存活探针（Liveness Probe）
+        # 如果失败，Kubernetes 会重启容器
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 10  # 容器启动后 10 秒开始探测
+          periodSeconds: 10        # 每 10 秒探测一次
+          timeoutSeconds: 3        # 超时时间 3 秒
+          successThreshold: 1      # 成功 1 次认为健康
+          failureThreshold: 3      # 失败 3 次认为不健康
+        
+        # 就绪探针（Readiness Probe）
+        # 如果失败，Kubernetes 会将 Pod 从 Service 中移除
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          successThreshold: 1
+          failureThreshold: 3
+        
+        # 启动探针（Startup Probe）
+        # 用于慢启动的应用
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 0
+          periodSeconds: 5
+          timeoutSeconds: 3
+          successThreshold: 1
+          failureThreshold: 10  # 最多等待 50 秒（10 * 5）
+        
+        # 生命周期钩子
+        lifecycle:
+          # 容器启动后执行
+          postStart:
+            exec:
+              command: ["/bin/sh", "-c", "echo Container started"]
+          
+          # 容器停止前执行（优雅关闭）
+          preStop:
+            exec:
+              command: ["/bin/sh", "-c", "sleep 5"]
+        
+        # 安全上下文
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+      
+      # 优雅终止时间（秒）
+      terminationGracePeriodSeconds: 30
+      
+      # 重启策略
+      restartPolicy: Always
+      
+      # 节点选择器
+      # nodeSelector:
+      #   disktype: ssd
+      
+      # 亲和性
+      # affinity:
+      #   podAntiAffinity:
+      #     preferredDuringSchedulingIgnoredDuringExecution:
+      #     - weight: 100
+      #       podAffinityTerm:
+      #         labelSelector:
+      #           matchExpressions:
+      #           - key: app
+      #             operator: In
+      #             values:
+      #             - go-app
+      #         topologyKey: kubernetes.io/hostname
+
+---
+# Java 对比：
+# ┌─────────────────┬──────────────────┬─────────────────┐
+# │     配置        │      Java        │       Go        │
+# ├─────────────────┼──────────────────┼─────────────────┤
+# │ 副本数          │ 3-5              │ 3-5             │
+# │ CPU 请求        │ 500m-1000m       │ 100m-200m       │
+# │ 内存请求        │ 512Mi-1Gi        │ 64Mi-128Mi      │
+# │ 启动时间        │ 30-60s           │ 5-10s           │
+# │ 优雅关闭        │ 30s              │ 5-10s           │
+# │ 健康检查延迟    │ 30s              │ 10s             │
+# └─────────────────┴──────────────────┴─────────────────┘
+#
+# Go 优势：
+# 1. 资源占用低：CPU 和内存都显著降低
+# 2. 启动快：健康检查可以更早开始
+# 3. 优雅关闭快：处理请求速度快
+# 4. 成本低：相同资源可以运行更多 Pod
+#
+# 部署命令：
+# kubectl apply -f kubernetes/deployment.yaml
+#
+# 查看部署：
+# kubectl get deployments
+# kubectl get pods
+# kubectl describe deployment go-app
+#
+# 查看日志：
+# kubectl logs -f deployment/go-app
+#
+# 扩缩容：
+# kubectl scale deployment go-app --replicas=5
+#
+# 滚动更新：
+# kubectl set image deployment/go-app go-app=go-app:2.0.0
+# kubectl rollout status deployment/go-app
+#
+# 回滚：
+# kubectl rollout undo deployment/go-app
+# kubectl rollout history deployment/go-app

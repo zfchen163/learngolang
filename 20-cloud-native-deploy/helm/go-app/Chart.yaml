@@ -1,0 +1,91 @@
+apiVersion: v2
+name: go-app
+description: A Helm chart for Go application
+type: application
+
+# Chart 版本
+version: 1.0.0
+
+# 应用版本
+appVersion: "1.0.0"
+
+# 关键词
+keywords:
+  - go
+  - microservice
+  - cloud-native
+
+# 维护者
+maintainers:
+  - name: Go Team
+    email: team@example.com
+
+# 依赖（可选）
+# dependencies:
+#   - name: mysql
+#     version: "9.3.4"
+#     repository: "https://charts.bitnami.com/bitnami"
+#     condition: mysql.enabled
+#   - name: redis
+#     version: "17.3.7"
+#     repository: "https://charts.bitnami.com/bitnami"
+#     condition: redis.enabled
+
+# Helm Chart 说明：
+#
+# Helm 是 Kubernetes 的包管理工具
+# Java 对比：类似 Maven/Gradle 的依赖管理
+#
+# Chart 结构：
+# go-app/
+# ├── Chart.yaml          # Chart 元数据
+# ├── values.yaml         # 默认配置
+# ├── templates/          # K8s 资源模板
+# │   ├── deployment.yaml
+# │   ├── service.yaml
+# │   ├── ingress.yaml
+# │   └── ...
+# └── charts/             # 依赖的 Chart
+#
+# Helm 优势：
+# 1. 模板化：一套模板，多环境部署
+# 2. 版本管理：回滚、升级
+# 3. 依赖管理：自动安装依赖
+# 4. 配置管理：values.yaml 集中配置
+#
+# 常用命令：
+# # 创建 Chart
+# helm create go-app
+#
+# # 验证 Chart
+# helm lint helm/go-app
+#
+# # 模板渲染（查看生成的 YAML）
+# helm template go-app helm/go-app
+#
+# # 安装 Chart
+# helm install go-app helm/go-app
+#
+# # 安装到指定命名空间
+# helm install go-app helm/go-app -n production --create-namespace
+#
+# # 使用自定义 values
+# helm install go-app helm/go-app -f values-prod.yaml
+#
+# # 升级 Chart
+# helm upgrade go-app helm/go-app
+#
+# # 回滚
+# helm rollback go-app 1
+#
+# # 查看历史
+# helm history go-app
+#
+# # 卸载
+# helm uninstall go-app
+#
+# # 列出所有 Release
+# helm list
+#
+# # 查看 Release 详情
+# helm get all go-app

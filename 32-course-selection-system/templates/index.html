@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>选课系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; }
+        h1 { margin-bottom: 20px; }
+        .login-section, .content-section { margin-bottom: 30px; padding: 20px; background: #f9f9f9; border-radius: 6px; }
+        input, select, button { padding: 10px; margin: 5px; border: 1px solid #ddd; border-radius: 4px; }
+        button { background: #007bff; color: white; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>学生/教师选课系统</h1>
+        
+        <div id="loginSection" class="login-section">
+            <h2>登录</h2>
+            <input type="text" id="username" placeholder="用户名">
+            <input type="password" id="password" placeholder="密码">
+            <button onclick="login()">登录</button>
+        </div>
+
+        <div id="contentSection" class="content-section hidden">
+            <div id="studentView">
+                <h2>可选课程</h2>
+                <button onclick="loadCourses()">刷新课程</button>
+                <button onclick="loadMyCourses()">我的课程</button>
+                <table id="coursesTable">
+                    <thead><tr><th>ID</th><th>课程名</th><th>教师</th><th>星期</th><th>时间</th><th>教室</th><th>容量</th><th>已选</th><th>操作</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = null;
+
+        async function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            const formData = new FormData();
+            formData.append('username', username);
+            formData.append('password', password);
+
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                currentUser = data.user;
+                document.getElementById('loginSection').classList.add('hidden');
+                document.getElementById('contentSection').classList.remove('hidden');
+                loadCourses();
+            } else {
+                alert('登录失败: ' + data.error);
+            }
+        }
+
+        async function loadCourses() {
+            const response = await fetch(`/api/courses?role=${currentUser.role}&user_id=${currentUser.id}`);
+            const data = await response.json();
+            
+            const tbody = document.querySelector('#coursesTable tbody');
+            tbody.innerHTML = '';
+            
+            const weekDays = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+            data.data.forEach(course => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${course.id}</td>
+                    <td>${course.name}</td>
+                    <td>${course.teacher_name}</td>
+                    <td>${weekDays[course.day_of_week] || ''}</td>
+                    <td>${course.start_time} - ${course.end_time}</td>
+                    <td>${course.classroom || ''}</td>
+                    <td>${course.capacity}</td>
+                    <td>${course.enrolled}</td>
+                    <td>
+                        ${currentUser.role === 'student' ? 
+                            `<button onclick="enrollCourse(${course.id})">选课</button>` : 
+                            ''}
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        async function enrollCourse(courseId) {
+            const formData = new FormData();
+            formData.append('student_id', currentUser.id);
+            formData.append('course_id', courseId);
+
+            const response = await fetch('/api/enroll', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                alert('选课成功');
+                loadCourses();
+            } else {
+                alert('选课失败: ' + data.error);
+            }
+        }
+
+        async function loadMyCourses() {
+            const response = await fetch(`/api/my-courses?student_id=${currentUser.id}`);
+            const data = await response.json();
+            
+            if (data.success && data.data.length > 0) {
+                let coursesList = '我的课程:\n';
+                data.data.forEach(course => {
+                    coursesList += `${course.course_name}\n`;
+                });
+                alert(coursesList);
+            } else {
+                alert('您还没有选课');
+            }
+        }
+    </script>
+</body>
+</html>

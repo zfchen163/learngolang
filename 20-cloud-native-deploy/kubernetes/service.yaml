@@ -1,0 +1,137 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: go-app
+  labels:
+    app: go-app
+spec:
+  type: ClusterIP  # 集群内部访问
+  selector:
+    app: go-app
+  ports:
+  - name: http
+    port: 80        # Service 端口
+    targetPort: 8080 # Pod 端口
+    protocol: TCP
+  sessionAffinity: None
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: go-app-nodeport
+  labels:
+    app: go-app
+spec:
+  type: NodePort  # 通过节点端口访问
+  selector:
+    app: go-app
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+    nodePort: 30080  # 节点端口（30000-32767）
+    protocol: TCP
+
+---
+# LoadBalancer Service（云环境）
+# apiVersion: v1
+# kind: Service
+# metadata:
+#   name: go-app-lb
+#   labels:
+#     app: go-app
+# spec:
+#   type: LoadBalancer
+#   selector:
+#     app: go-app
+#   ports:
+#   - name: http
+#     port: 80
+#     targetPort: 8080
+#     protocol: TCP
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: go-app
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+spec:
+  tls:
+  - hosts:
+    - go-app.example.com
+    secretName: go-app-tls
+  rules:
+  - host: go-app.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: go-app
+            port:
+              number: 80
+
+---
+# Service 类型说明：
+#
+# 1. ClusterIP（默认）：
+#    - 只能在集群内部访问
+#    - 适合：微服务间通信
+#    - 访问方式：http://go-app.default.svc.cluster.local
+#
+# 2. NodePort：
+#    - 通过节点 IP + 端口访问
+#    - 适合：开发测试
+#    - 访问方式：http://<NodeIP>:30080
+#
+# 3. LoadBalancer：
+#    - 云环境自动创建负载均衡器
+#    - 适合：生产环境（云）
+#    - 访问方式：http://<LoadBalancerIP>
+#
+# 4. Ingress：
+#    - HTTP/HTTPS 路由
+#    - 适合：生产环境（多服务）
+#    - 访问方式：http://go-app.example.com
+#
+# Java 对比：
+# ┌─────────────────┬──────────────────┬─────────────────┐
+# │     类型        │      Java        │       Go        │
+# ├─────────────────┼──────────────────┼─────────────────┤
+# │ 服务发现        │ Eureka, Consul   │ K8s Service     │
+# │ 负载均衡        │ Ribbon           │ K8s Service     │
+# │ API 网关        │ Zuul, Gateway    │ Ingress         │
+# │ 配置复杂度      │ 高               │ 低              │
+# └─────────────────┴──────────────────┴─────────────────┘
+#
+# 部署命令：
+# kubectl apply -f kubernetes/service.yaml
+#
+# 查看服务：
+# kubectl get services
+# kubectl describe service go-app
+#
+# 测试服务：
+# # ClusterIP（集群内）
+# kubectl run -it --rm debug --image=busybox --restart=Never -- wget -O- http://go-app
+#
+# # NodePort（集群外）
+# curl http://<NodeIP>:30080/api/hello
+#
+# # Ingress（域名）
+# curl http://go-app.example.com/api/hello
+#
+# 查看 Ingress：
+# kubectl get ingress
+# kubectl describe ingress go-app
+#
+# 端口转发（本地测试）：
+# kubectl port-forward service/go-app 8080:80
+# curl http://localhost:8080/api/hello

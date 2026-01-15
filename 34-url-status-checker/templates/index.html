@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>URL 状态检测器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; }
+        h1 { margin-bottom: 20px; }
+        .section { margin-bottom: 30px; padding: 20px; background: #f9f9f9; border-radius: 6px; }
+        input, button { padding: 10px; margin: 5px; border: 1px solid #ddd; border-radius: 4px; }
+        button { background: #007bff; color: white; cursor: pointer; }
+        .status-up { color: #28a745; }
+        .status-down { color: #dc3545; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>URL 状态检测器</h1>
+        
+        <div class="section">
+            <h2>添加 URL</h2>
+            <input type="text" id="urlInput" placeholder="https://example.com" style="width: 70%;">
+            <button onclick="addURL()">添加</button>
+            <button onclick="checkAll()">检测所有</button>
+            <button onclick="loadURLs()">刷新列表</button>
+        </div>
+
+        <div class="section">
+            <h2>统计信息</h2>
+            <div id="stats"></div>
+        </div>
+
+        <div class="section">
+            <h2>URL 列表</h2>
+            <table>
+                <thead><tr><th>ID</th><th>URL</th><th>状态</th><th>状态码</th><th>响应时间</th><th>最后检测</th></tr></thead>
+                <tbody id="urlsTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function addURL() {
+            const url = document.getElementById('urlInput').value;
+            const formData = new FormData();
+            formData.append('url', url);
+
+            await fetch('/api/urls', { method: 'POST', body: formData });
+            loadURLs();
+        }
+
+        async function checkAll() {
+            await fetch('/api/check-all', { method: 'POST' });
+            setTimeout(loadURLs, 2000);
+        }
+
+        async function loadURLs() {
+            const response = await fetch('/api/urls');
+            const data = await response.json();
+            
+            const tbody = document.getElementById('urlsTable');
+            tbody.innerHTML = '';
+            
+            data.data.forEach(url => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${url.id}</td>
+                    <td>${url.url}</td>
+                    <td class="status-${url.status}">${url.status}</td>
+                    <td>${url.status_code}</td>
+                    <td>${url.response_time}ms</td>
+                    <td>${url.last_check}</td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            // 加载统计
+            const statsResponse = await fetch('/api/stats');
+            const statsData = await statsResponse.json();
+            document.getElementById('stats').innerHTML = `
+                总计: ${statsData.data.total} | 
+                正常: ${statsData.data.up} | 
+                异常: ${statsData.data.down} | 
+                可用率: ${statsData.data.uptime_rate.toFixed(2)}%
+            `;
+        }
+
+        window.onload = function() {
+            loadURLs();
+            setInterval(loadURLs, 5000); // 每5秒刷新
+        };
+    </script>
+</body>
+</html>
