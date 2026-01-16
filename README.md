@@ -7,7 +7,7 @@
 ### 基础篇 (Basics)
 - [01-zero-values](./01-zero-values): 零值与变量初始化
 - [02-error-handling](./02-error-handling): 错误处理最佳实践
-- [03-interface-composition](./03-interface-composition): 接口组合
+- [03-interface-composition](./03-interface-composition): 接口组合与多态
 - [04-goroutine-channel](./04-goroutine-channel): 并发编程基础
 - [05-pointer-semantics](./05-pointer-semantics): 指针语义
 - [06-slice-internals](./06-slice-internals): 切片底层原理
