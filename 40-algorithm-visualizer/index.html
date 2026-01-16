@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算法可视化平台 - 从真实场景理解算法</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #e2e8f0;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(5, 150, 105, 0.9));
+            padding: 24px 40px;
+            box-shadow: 0 4px 20px rgba(16, 185, 129, 0.3);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+
+        .header h1 {
+            font-size: 2em;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.05em;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .algorithms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 24px;
+            margin-bottom: 40px;
+        }
+
+        .algorithm-card {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            backdrop-filter: blur(10px);
+        }
+
+        .algorithm-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(16, 185, 129, 0.5);
+            box-shadow: 0 12px 40px rgba(16, 185, 129, 0.2);
+        }
+
+        .algorithm-card h3 {
+            font-size: 1.4em;
+            margin-bottom: 12px;
+            color: #10b981;
+        }
+
+        .algorithm-card .scenario {
+            color: #94a3b8;
+            margin-bottom: 16px;
+            line-height: 1.6;
+        }
+
+        .algorithm-card .tags {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            padding: 4px 12px;
+            background: rgba(16, 185, 129, 0.2);
+            border-radius: 12px;
+            font-size: 0.85em;
+            color: #10b981;
+        }
+
+        .demo-section {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 32px;
+            margin-top: 32px;
+            backdrop-filter: blur(10px);
+            display: none;
+        }
+
+        .demo-section.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .demo-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .demo-header h2 {
+            font-size: 1.8em;
+            color: #10b981;
+        }
+
+        .close-btn {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .close-btn:hover {
+            background: rgba(239, 68, 68, 0.3);
+        }
+
+        .controls {
+            margin-bottom: 24px;
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.6);
+        }
+
+        .btn-secondary {
+            background: rgba(100, 116, 139, 0.8);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(71, 85, 105, 0.8);
+        }
+
+        .visualization {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 32px;
+            min-height: 400px;
+            margin-bottom: 24px;
+        }
+
+        .bars-container {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 4px;
+            height: 300px;
+            margin: 20px 0;
+        }
+
+        .bar {
+            background: linear-gradient(180deg, #10b981, #059669);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 4px 4px 0 0;
+            min-width: 20px;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+        }
+
+        .bar.comparing {
+            background: linear-gradient(180deg, #f59e0b, #d97706);
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.5);
+        }
+
+        .bar.sorted {
+            background: linear-gradient(180deg, #6366f1, #4f46e5);
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.5);
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 24px;
+        }
+
+        .stat-card {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .stat-label {
+            color: #94a3b8;
+            font-size: 0.9em;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: 700;
+            color: #10b981;
+        }
+
+        .explanation {
+            background: rgba(99, 102, 241, 0.1);
+            border-left: 4px solid #6366f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 24px;
+            line-height: 1.8;
+        }
+
+        .explanation h4 {
+            color: #818cf8;
+            margin-bottom: 12px;
+        }
+
+        input[type="range"] {
+            width: 200px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #10b981;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(16, 185, 129, 0.5);
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .slider-label {
+            color: #cbd5e1;
+            font-weight: 500;
+        }
+
+        .slider-value {
+            color: #10b981;
+            font-weight: 700;
+            min-width: 40px;
+        }
+
+        canvas {
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.8);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎯 算法可视化平台</h1>
+        <p>从真实场景理解算法 · 可交互 · 可视化 · 生产级代码</p>
+    </div>
+
+    <div class="container">
+        <div class="algorithms-grid">
+            <!-- 排序算法 -->
+            <div class="algorithm-card" onclick="showDemo('quicksort')">
+                <h3>⚡ 快速排序</h3>
+                <p class="scenario">
+                    <strong>真实场景：</strong> 电商网站商品排序（按价格、销量）。用户点击"价格从低到高"，10万个商品瞬间排好，就是用快速排序！
+                </p>
+                <div class="tags">
+                    <span class="tag">O(n log n)</span>
+                    <span class="tag">分治法</span>
+                    <span class="tag">实战</span>
+                </div>
+            </div>
+
+            <!-- 搜索算法 -->
+            <div class="algorithm-card" onclick="showDemo('binarysearch')">
+                <h3>🔍 二分查找</h3>
+                <p class="scenario">
+                    <strong>真实场景：</strong> 12306查火车票，从几万个车次中找到你要的。用二分查找，1秒找到！比一个个翻快1000倍。
+                </p>
+                <div class="tags">
+                    <span class="tag">O(log n)</span>
+                    <span class="tag">极快</span>
+                    <span class="tag">必学</span>
+                </div>
+            </div>
+
+            <!-- 路径查找 -->
+            <div class="algorithm-card" onclick="showDemo('astar')">
+                <h3>🗺️ A*路径规划</h3>
+                <p class="scenario">
+                    <strong>真实场景：</strong> 高德/百度地图导航，从家到公司找最短路径。A*算法让导航既快又准，游戏AI寻路也用它！
+                </p>
+                <div class="tags">
+                    <span class="tag">启发式</span>
+                    <span class="tag">游戏AI</span>
+                    <span class="tag">导航</span>
+                </div>
+            </div>
+
+            <!-- 动态规划 -->
+            <div class="algorithm-card" onclick="showDemo('knapsack')">
+                <h3>🎒 背包问题</h3>
+                <p class="scenario">
+                    <strong>真实场景：</strong> 双11购物车凑单。预算500元，买哪些东西价值最大？优惠券分配、资源调度都用动态规划！
+                </p>
+                <div class="tags">
+                    <span class="tag">动态规划</span>
+                    <span class="tag">优化</span>
+                    <span class="tag">实用</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 快速排序演示 -->
+        <div id="quicksort-demo" class="demo-section">
+            <div class="demo-header">
+                <h2>⚡ 快速排序可视化</h2>
+                <button class="close-btn" onclick="closeDemo()">关闭</button>
+            </div>
+
+            <div class="explanation">
+                <h4>💡 为什么用快速排序？</h4>
+                <p>淘宝有1000万个商品，用户点击"按价格排序"，必须1秒内显示结果。冒泡排序需要1小时，快速排序只要0.5秒！这就是O(n²)和O(n log n)的差别。</p>
+                <p><strong>核心思想：</strong> 选一个基准值，小的放左边，大的放右边，然后递归处理左右两边（分治法）。</p>
+            </div>
+
+            <div class="controls">
+                <div class="slider-container">
+                    <span class="slider-label">数据量:</span>
+                    <input type="range" id="sortSize" min="10" max="100" value="30" oninput="updateSortSize(this.value)">
+                    <span class="slider-value" id="sortSizeValue">30</span>
+                </div>
+                <button class="btn btn-primary" onclick="startQuickSort()">
+                    <span>▶️</span>
+                    <span>开始排序</span>
+                </button>
+                <button class="btn btn-secondary" onclick="generateNewData()">
+                    <span>🔄</span>
+                    <span>生成新数据</span>
+                </button>
+                <button class="btn btn-secondary" onclick="compareAlgorithms()">
+                    <span>📊</span>
+                    <span>性能对比</span>
+                </button>
+            </div>
+
+            <div class="visualization">
+                <div class="bars-container" id="barsContainer"></div>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-label">比较次数</div>
+                    <div class="stat-value" id="comparisons">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">交换次数</div>
+                    <div class="stat-value" id="swaps">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">执行时间</div>
+                    <div class="stat-value" id="sortTime">0ms</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">时间复杂度</div>
+                    <div class="stat-value" style="font-size: 1.5em;">O(n log n)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 二分查找演示 -->
+        <div id="binarysearch-demo" class="demo-section">
+            <div class="demo-header">
+                <h2>🔍 二分查找可视化</h2>
+                <button class="close-btn" onclick="closeDemo()">关闭</button>
+            </div>
+
+            <div class="explanation">
+                <h4>💡 为什么用二分查找？</h4>
+                <p>12306有10万个车次，用户搜索"G1234"。从头找需要看10万次，二分查找只要17次！就像查字典，直接翻到中间，判断往前翻还是往后翻。</p>
+                <p><strong>前提条件：</strong> 数据必须已排序（就像字典按字母顺序排列）。</p>
+            </div>
+
+            <div class="controls">
+                <div class="slider-container">
+                    <span class="slider-label">查找目标:</span>
+                    <input type="number" id="searchTarget" value="50" min="1" max="100" 
+                           style="background: rgba(15, 23, 42, 0.8); color: white; border: 1px solid rgba(255, 255, 255, 0.1); padding: 8px; border-radius: 8px;">
+                </div>
+                <button class="btn btn-primary" onclick="startBinarySearch()">
+                    <span>🔍</span>
+                    <span>开始查找</span>
+                </button>
+                <button class="btn btn-secondary" onclick="compareSearch()">
+                    <span>📊</span>
+                    <span>对比线性查找</span>
+                </button>
+            </div>
+
+            <div class="visualization">
+                <div class="bars-container" id="searchBarsContainer"></div>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-label">查找次数</div>
+                    <div class="stat-value" id="searchSteps">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">数据规模</div>
+                    <div class="stat-value" id="dataSize">100</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">查找结果</div>
+                    <div class="stat-value" id="searchResult" style="font-size: 1.2em;">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">提速倍数</div>
+                    <div class="stat-value" id="speedup">-</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- A*寻路演示 -->
+        <div id="astar-demo" class="demo-section">
+            <div class="demo-header">
+                <h2>🗺️ A*路径规划</h2>
+                <button class="close-btn" onclick="closeDemo()">关闭</button>
+            </div>
+
+            <div class="explanation">
+                <h4>💡 为什么用A*算法？</h4>
+                <p>高德地图从你家到公司，有无数条路。A*算法能找到最短路径，还考虑了道路拥堵、红绿灯等因素。游戏里敌人追着你跑，也是用A*！</p>
+                <p><strong>核心思想：</strong> 既看实际距离，又估算剩余距离（启发式），总是选最优路径探索。</p>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-primary" onclick="startAstar()">
+                    <span>🚀</span>
+                    <span>开始寻路</span>
+                </button>
+                <button class="btn btn-secondary" onclick="addObstacles()">
+                    <span>🧱</span>
+                    <span>添加障碍</span>
+                </button>
+                <button class="btn btn-secondary" onclick="clearGrid()">
+                    <span>🗑️</span>
+                    <span>清空</span>
+                </button>
+                <span style="color: #94a3b8; margin-left: 20px;">点击格子添加墙，拖动起点/终点</span>
+            </div>
+
+            <div class="visualization">
+                <canvas id="gridCanvas" width="600" height="400"></canvas>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-label">探索节点数</div>
+                    <div class="stat-value" id="exploredNodes">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">路径长度</div>
+                    <div class="stat-value" id="pathLength">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">执行时间</div>
+                    <div class="stat-value" id="astarTime">0ms</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 背包问题演示 -->
+        <div id="knapsack-demo" class="demo-section">
+            <div class="demo-header">
+                <h2>🎒 背包问题（动态规划）</h2>
+                <button class="close-btn" onclick="closeDemo()">关闭</button>
+            </div>
+
+            <div class="explanation">
+                <h4>💡 为什么用动态规划？</h4>
+                <p>双11购物车凑单：预算500元，10件商品怎么买价值最大？如果暴力尝试所有组合，要算2^10=1024次。动态规划只要100次！优惠券分配、资源调度都用它。</p>
+                <p><strong>核心思想：</strong> 把大问题拆成小问题，记住小问题的答案，避免重复计算（用空间换时间）。</p>
+            </div>
+
+            <div class="controls">
+                <div class="slider-container">
+                    <span class="slider-label">预算:</span>
+                    <input type="range" id="budgetSlider" min="100" max="1000" value="500" step="50" oninput="updateBudget(this.value)">
+                    <span class="slider-value">¥<span id="budgetValue">500</span></span>
+                </div>
+                <button class="btn btn-primary" onclick="solveKnapsack()">
+                    <span>🧮</span>
+                    <span>计算最优方案</span>
+                </button>
+                <button class="btn btn-secondary" onclick="randomizeItems()">
+                    <span>🎲</span>
+                    <span>随机商品</span>
+                </button>
+            </div>
+
+            <div class="visualization" id="knapsackViz">
+                <h4 style="color: #10b981; margin-bottom: 16px;">可选商品列表：</h4>
+                <div id="itemsList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;"></div>
+                
+                <h4 style="color: #10b981; margin: 24px 0 16px 0;">最优方案：</h4>
+                <div id="solution" style="min-height: 100px; padding: 20px; background: rgba(16, 185, 129, 0.1); border-radius: 8px; border: 1px dashed #10b981;"></div>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-label">商品总数</div>
+                    <div class="stat-value" id="totalItems">10</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">选中商品</div>
+                    <div class="stat-value" id="selectedItems">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">总价值</div>
+                    <div class="stat-value">¥<span id="totalValue">0</span></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">计算次数</div>
+                    <div class="stat-value" id="dpCalculations">0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="algorithms.js"></script>
+</body>
+</html>
